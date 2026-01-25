@@ -57,7 +57,7 @@ Matrix Matrix::operator*(Matrix& secondMatrix)
 ```
 
 ## Larger Edits
-###Removed stl in Particle Emitter
+### Removed stl in Particle Emitter
 Biggest improvement I made was removing the std::lists from the Particle Emitter.
 ```C++
 class ParticleEmitter
