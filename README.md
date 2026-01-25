@@ -57,3 +57,122 @@ Matrix Matrix::operator*(Matrix& secondMatrix)
 ```
 
 ## Larger Edits
+###Removed stl in Particle Emitter
+Biggest improvement I made was removing the std::lists from the Particle Emitter.
+```C++
+class ParticleEmitter
+{
+public:
+<...>
+private:
+<...>
+
+//These std::lists are bad!
+	std::list<Particle> drawBuffer;
+	std::list<Particle> particle_list;
+};
+
+```
+Being one of the best documented and tested libraries std is typically incedibly safe to use, but this may not be the case depending on what your program is trying to do. Cause based on context something like an std::list could be much less effecient than other methods. In the context of the Particle Emitter the use of an std::list is overkill as you it only needs to iterate through one particle at a time, something a single linked list could perform. 
+
+Original Code
+```C++
+void ParticleEmitter::draw()
+{
+<...>
+	// iterate throught the list of particles
+	std::list<Particle>::iterator it;
+	for( it = drawBuffer.begin(); it != drawBuffer.end(); ++it)
+	{
+	<...>
+		// particle position
+		Matrix transParticle;
+		transParticle.setTransMatrix( &it->position );
+
+		// rotation matrix
+		Matrix rotParticle;
+		rotParticle.setRotZMatrix( it->rotation );
+
+		// pivot Point
+		Matrix pivotParticle;
+		Vect4D pivotVect;
+		pivotVect.set(1.0, 0.0, -10.0);
+		pivotVect = pivotVect * -20.0 * it->life;
+		pivotParticle.setTransMatrix( &pivotVect );
+
+		// scale Matrix
+		Matrix scaleMatrix;
+		scaleMatrix.setScaleMatrix( &it->scale );
+
+		// total transformation of particle
+		tmp = scaleMatrix * transCamera * transParticle * rotParticle * scaleMatrix;
+
+		// ------------------------------------------------
+		//  Set the Transform Matrix and Draws Triangle
+		//  Note: 
+		//       this method is using doubles... 
+		//       there is a float version (hint)
+		// ------------------------------------------------
+		OpenGLDevice::SetTransformMatrixDouble((const double *)&tmp);
+
+		// squirrel away matrix for next update
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_0, &it->curr_Row0 );
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_1, &it->curr_Row1 );
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_2, &it->curr_Row2 );
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_3, &it->curr_Row3 );
+
+		// difference vector
+		it->diff_Row0 = it->curr_Row0 - it->prev_Row0;
+		it->diff_Row1 = it->curr_Row1 - it->prev_Row1;
+		it->diff_Row2 = it->curr_Row2 - it->prev_Row2;
+		it->diff_Row3 = it->curr_Row3 - it->prev_Row3;
+
+	}
+<...>
+}
+```
+In the above version its looping through a list despite the fact that a single linked list could perform the same operation
+In my version below I corrected this and utilized the 'ParticleHead*' that had already been created
+
+My edited version
+```C++
+void ParticleEmitter::draw()
+{
+<...>
+	// iterate throught the list of particles
+	for (Particle* p = this->headParticle; p != 0; p = p->next)
+	{
+	<...>
+		// particle position
+		Matrix transParticle;
+		transParticle.setTransMatrix(&p->position);
+
+		// rotation matrix
+		Matrix rotParticle;
+		rotParticle.setRotZMatrix(p->rotation);
+
+		// pivot Point
+		Matrix pivotParticle;
+		Vect4D pivotVect;
+		pivotVect.set(1.0, 0.0, -10.0);
+		pivotVect = pivotVect * -20.0 * p->life;
+		pivotParticle.setTransMatrix(&pivotVect);
+
+		// scale Matrix
+		Matrix scaleMatrix;
+		scaleMatrix.setScaleMatrix(&p->scale);
+
+		// total transformation of particle
+		tmp = scaleMatrix * transCamera * transParticle * rotParticle * scaleMatrix; //Proxy??
+
+		OpenGLDevice::SetTransformMatrixFloat((const float*)&tmp);
+
+		// squirrel away matrix for next update
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_0, &p->curr_Row0);
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_1, &p->curr_Row1);
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_2, &p->curr_Row2);
+		tmp.get(Matrix::MatrixRow::MATRIX_ROW_3, &p->curr_Row3);
+	}
+}
+
+```
